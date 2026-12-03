@@ -96,7 +96,7 @@ class QuickCommandViewProvider implements vscode.WebviewViewProvider {
         const subItems = btn.group
           .map((sub) => {
             const cmdJson = JSON.stringify(sub.command);
-            const tipStr = Array.isArray(sub.command) ? sub.command.join(' && ') : sub.command;
+            const tipStr = tooltipFor(sub.command);
             const execFlag = sub.execute ? 'true' : 'false';
             return `<div class="dropdown-item ${sub.execute ? 'dropdown-item-exec' : ''}" data-cmd='${escAttr(cmdJson)}' data-execute="${execFlag}" data-tooltip="${escHtml(tipStr)}">${escHtml(sub.label)}</div>`;
           })
@@ -114,7 +114,7 @@ class QuickCommandViewProvider implements vscode.WebviewViewProvider {
         }
       } else {
         const cmdJson = JSON.stringify(btn.command || '');
-        const tipStr = Array.isArray(btn.command) ? btn.command.join(' && ') : btn.command || '';
+        const tipStr = tooltipFor(btn.command);
         const execFlag = btn.execute ? 'true' : 'false';
         singleBtns.push(`
           <button class="btn ${btn.execute ? 'btn-exec' : ''}" data-cmd='${escAttr(cmdJson)}' data-execute="${execFlag}" data-tooltip="${escHtml(tipStr)}">
@@ -159,6 +159,48 @@ class QuickCommandViewProvider implements vscode.WebviewViewProvider {
 
 function escHtml(str: string): string {
   return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+// Control characters (e.g. "\u0015" for Ctrl+U) are invisible in a tooltip, so
+// show them as key names: "\u0001\u000b" → "Ctrl+A Ctrl+K".
+const NAMED_KEYS: Record<string, string> = { '\t': 'Tab', '\n': 'Enter', '\r': 'Enter', '\x1b': 'Esc', '\x7f': 'Backspace' };
+
+function keyName(ch: string): string | undefined {
+  if (NAMED_KEYS[ch]) {
+    return NAMED_KEYS[ch];
+  }
+  const code = ch.charCodeAt(0);
+  if (code < 0x20) {
+    // 0x00 is Ctrl+@, 0x01–0x1a are Ctrl+A–Z, 0x1c–0x1f are Ctrl+\ ] ^ _
+    return `Ctrl+${String.fromCharCode(code + 0x40)}`;
+  }
+  return undefined;
+}
+
+function displayLine(line: string): string {
+  const parts: string[] = [];
+  let text = '';
+  for (const ch of line) {
+    const key = keyName(ch);
+    if (key) {
+      if (text) {
+        parts.push(text);
+        text = '';
+      }
+      parts.push(key);
+    } else {
+      text += ch;
+    }
+  }
+  if (text) {
+    parts.push(text);
+  }
+  return parts.join(' ');
+}
+
+function tooltipFor(command: string | string[] | undefined): string {
+  const lines = Array.isArray(command) ? command : [command || ''];
+  return lines.map(displayLine).join(' && ');
 }
 
 function escAttr(str: string): string {
