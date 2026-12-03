@@ -214,7 +214,11 @@ let viewProvider: QuickCommandViewProvider;
 export function activate(context: vscode.ExtensionContext) {
   viewProvider = new QuickCommandViewProvider(context);
   context.subscriptions.push(
-    vscode.window.registerWebviewViewProvider(QuickCommandViewProvider.viewType, viewProvider),
+    vscode.window.registerWebviewViewProvider(QuickCommandViewProvider.viewType, viewProvider, {
+      // Keep the webview alive while hidden so it exists when the view is shown
+      // again and can take focus (otherwise focus stays on the tab, showing the focus ring).
+      webviewOptions: { retainContextWhenHidden: true },
+    }),
   );
 
   context.subscriptions.push(
