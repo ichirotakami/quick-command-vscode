@@ -22,6 +22,8 @@ Group commands are displayed as a dropdown with inline sub-command buttons. Sing
 - **Command Groups** — Organize related commands under a collapsible group
 - **Execute Control** — Choose whether commands auto-execute (press Enter) or just type into the terminal for review
 - **Two-level Config** — Global commands (user settings) + Workspace commands (project settings), merged and displayed together
+- **Sections** — Cluster related buttons together with the `section` property
+- **Key Presses** — Send control keys such as Ctrl+U or Ctrl+C, for example to clear the current line
 - **Codicon Icons** — Full support for VS Code's built-in [codicon](https://code.visualstudio.com/api/references/icons-in-labels#icon-listing) icon library
 - **Visual Indicators** — Green text/icon on auto-execute buttons, click feedback animation
 - **Tooltip Preview** — Hover over any button to see the actual command(s) it will send
@@ -59,12 +61,19 @@ Sub-commands support `label`, `command`, and `execute`.
       "label": "Dev",
       "icon": "play",
       "command": "npm run dev",
-      "execute": true
+      "execute": true,
+      "section": "npm"
     },
     {
       "label": "Build",
       "icon": "package",
-      "command": "npm run build"
+      "command": "npm run build",
+      "section": "npm"
+    },
+    {
+      "label": "Clear Line",
+      "icon": "clear-all",
+      "command": "\u0001\u000b"
     },
     {
       "label": "Git",
@@ -123,6 +132,33 @@ When `execute` is `true`, all lines are sent with Enter. When `false`, the last 
 - `"execute": true` — Command is sent and executed immediately.
 
 Buttons with `execute: true` show in green in the sidebar panel.
+
+### Sections
+
+Give consecutive buttons the same `section` value to cluster them together in the panel. The value is only an identifier and is never shown. A new cluster starts whenever the value changes, so the panel always follows the order of your array.
+
+```json
+[
+  { "label": "Dev", "command": "npm run dev", "section": "npm" },
+  { "label": "Build", "command": "npm run build", "section": "npm" },
+  { "label": "Pull", "command": "git pull", "section": "git" },
+  { "label": "Push", "command": "git push", "section": "git" }
+]
+```
+
+### Sending Control Keys
+
+A command can contain control characters, written as `\uXXXX` escapes in JSON. The terminal receives them as if you had pressed the keys, so a button can clear the current line, cancel a command, and so on. Leave `execute` as `false` for these.
+
+```json
+{
+  "label": "Clear Line",
+  "icon": "clear-all",
+  "command": "\u0001\u000b"
+}
+```
+
+Tooltips show these characters by name, so the button above shows `Ctrl+A Ctrl+K`.
 
 Use **Edit Settings** in the panel's `...` menu to jump to global or project settings, or open the Codicon catalog in your browser.
 
