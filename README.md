@@ -25,7 +25,7 @@ Group commands are displayed as a dropdown with inline sub-command buttons. Sing
 - **Sections** — Cluster related buttons together with the `section` property
 - **Key Presses** — Send control keys such as Ctrl+U or Ctrl+C, for example to clear the current line
 - **Codicon Icons** — Full support for VS Code's built-in [codicon](https://code.visualstudio.com/api/references/icons-in-labels#icon-listing) icon library
-- **Visual Indicators** — Green text/icon on auto-execute buttons, click feedback animation
+- **Visual Indicators** — Green text/icon on buttons that act on click (auto-execute or VS Code commands), click feedback animation
 - **Tooltip Preview** — Hover over any button to see the actual command(s) it will send
 
 ## Configuration
@@ -45,10 +45,12 @@ Quick Command uses two configuration keys:
 | `icon` | `string` | `"terminal"` | [Codicon](https://code.visualstudio.com/api/references/icons-in-labels#icon-listing) icon name, or one of this extension's built-in brand icons (see `src/icons/manifest.json`) |
 | `command` | `string \| string[]` | — | Command(s) to send to terminal |
 | `execute` | `boolean` | `false` | Auto-press Enter after sending |
+| `vscodeCommand` | `string` | — | VS Code command ID to run instead of a terminal command (see [Running VS Code Commands](#running-vs-code-commands)) |
+| `args` | `any` | — | Arguments for `vscodeCommand`; an array is spread as positional arguments |
 | `section` | `string` | — | Visually clusters consecutive buttons sharing the same value (no label shown) |
 | `group` | `SubCommand[]` | — | Sub-commands (makes this a group button) |
 
-Sub-commands support `label`, `command`, and `execute`.
+Sub-commands support `label`, `command`, `execute`, `vscodeCommand`, and `args`.
 
 ### Examples
 
@@ -81,7 +83,8 @@ Sub-commands support `label`, `command`, and `execute`.
       "group": [
         { "label": "Pull", "command": "git pull", "execute": true },
         { "label": "Push", "command": "git push", "execute": true },
-        { "label": "Status", "command": "git status" }
+        { "label": "Status", "command": "git status" },
+        { "label": "Branches", "vscodeCommand": "git.checkout" }
       ]
     }
   ]
@@ -131,7 +134,7 @@ When `execute` is `true`, all lines are sent with Enter. When `false`, the last 
 - `"execute": false` (default) — Command is typed into the terminal but not executed. You press Enter manually.
 - `"execute": true` — Command is sent and executed immediately.
 
-Buttons with `execute: true` show in green in the sidebar panel.
+Buttons with `execute: true` show in green in the sidebar panel, as do buttons that run a VS Code command (`vscodeCommand`), since both take effect as soon as you click.
 
 ### Sections
 
@@ -159,6 +162,37 @@ A command can contain control characters, written as `\uXXXX` escapes in JSON. T
 ```
 
 Tooltips show these characters by name, so the button above shows `Ctrl+A Ctrl+K`.
+
+### Running VS Code Commands
+
+Set `vscodeCommand` to run any VS Code command instead of sending text to the terminal, such as the branch picker that **Git: Checkout to...** opens:
+
+```json
+{
+  "label": "Branches",
+  "icon": "git-branch",
+  "vscodeCommand": "git.checkout"
+}
+```
+
+To find a command's ID, open **Keyboard Shortcuts** (`Cmd+K Cmd+S` / `Ctrl+K Ctrl+S`), right-click the command and choose **Copy Command ID**. If a button has both `vscodeCommand` and `command`, it runs `vscodeCommand`. Without an `icon`, these buttons show the VS Code logo, and the tooltip shows `VS Code: <command ID>`.
+
+Some commands take arguments, which you pass with `args`. For example, `workbench.action.openSettings` accepts a search query, so this button opens the Settings editor filtered to this extension's settings:
+
+```json
+{
+  "label": "QC Settings",
+  "icon": "settings-gear",
+  "vscodeCommand": "workbench.action.openSettings",
+  "args": "quickCommand"
+}
+```
+
+How `args` is passed:
+
+- A single value (string, number, object) is passed as the command's only argument.
+- An array is spread into separate arguments: `"args": ["a", "b"]` runs the command with `"a"` and `"b"`.
+- If a command expects one argument that is itself an array, wrap it in another array: `"args": [["a", "b"]]`.
 
 Use **Edit Settings** in the panel's `...` menu to jump to global or project settings, or open the Codicon catalog in your browser.
 

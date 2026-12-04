@@ -3,19 +3,43 @@ import * as fs from 'fs';
 import * as path from 'path';
 import iconManifest from './icons/manifest.json';
 
-interface SubCommand {
-  label: string;
-  command: string | string[];
-  execute?: boolean;
-}
-
-interface ButtonConfig {
-  label: string;
-  icon?: string;
+interface Action {
   command?: string | string[];
   execute?: boolean;
+  // A VS Code command ID (e.g. "git.checkout") to run instead of sending text to
+  // the terminal. Takes precedence over `command`.
+  vscodeCommand?: string;
+  args?: unknown;
+}
+
+interface SubCommand extends Action {
+  label: string;
+}
+
+interface ButtonConfig extends Action {
+  label: string;
+  icon?: string;
   group?: SubCommand[];
   section?: string;
+}
+
+type RunMessage =
+  | { type: 'run'; command: string | string[]; execute: boolean }
+  | { type: 'runVscode'; id: string; args?: unknown };
+
+// The webview posts this message back verbatim on click, so the click handler
+// never has to know what kind of action a button carries.
+function messageFor(action: Action): RunMessage {
+  if (action.vscodeCommand) {
+    return { type: 'runVscode', id: action.vscodeCommand, args: action.args };
+  }
+  return { type: 'run', command: action.command || '', execute: action.execute ?? false };
+}
+
+// Green styling marks buttons that take effect on click: terminal commands
+// with `execute: true`, and VS Code commands.
+function isExec(action: Action): boolean {
+  return !!action.vscodeCommand || !!action.execute;
 }
 
 // Brand icons that codicons doesn't cover. Defined once in src/icons/manifest.json
@@ -57,9 +81,11 @@ class QuickCommandViewProvider implements vscode.WebviewViewProvider {
       ],
     };
 
-    webviewView.webview.onDidReceiveMessage((msg) => {
+    webviewView.webview.onDidReceiveMessage((msg: RunMessage) => {
       if (msg.type === 'run') {
-        sendToTerminal(msg.command, msg.execute ?? false);
+        sendToTerminal(msg.command, msg.execute);
+      } else if (msg.type === 'runVscode') {
+        runVscodeCommand(msg.id, msg.args);
       }
     });
 
@@ -95,10 +121,8 @@ class QuickCommandViewProvider implements vscode.WebviewViewProvider {
       if (btn.group) {
         const subItems = btn.group
           .map((sub) => {
-            const cmdJson = JSON.stringify(sub.command);
-            const tipStr = tooltipFor(sub.command);
-            const execFlag = sub.execute ? 'true' : 'false';
-            return `<div class="dropdown-item ${sub.execute ? 'dropdown-item-exec' : ''}" data-cmd='${escAttr(cmdJson)}' data-execute="${execFlag}" data-tooltip="${escHtml(tipStr)}">${escHtml(sub.label)}</div>`;
+            const msgJson = JSON.stringify(messageFor(sub));
+            return `<div class="dropdown-item ${isExec(sub) ? 'dropdown-item-exec' : ''}" data-msg='${escAttr(msgJson)}' data-tooltip="${escHtml(tooltipFor(sub))}">${escHtml(sub.label)}</div>`;
           })
           .join('');
         if (subItems) {
@@ -113,12 +137,10 @@ class QuickCommandViewProvider implements vscode.WebviewViewProvider {
             </div>`);
         }
       } else {
-        const cmdJson = JSON.stringify(btn.command || '');
-        const tipStr = tooltipFor(btn.command);
-        const execFlag = btn.execute ? 'true' : 'false';
+        const msgJson = JSON.stringify(messageFor(btn));
         singleBtns.push(`
-          <button class="btn ${btn.execute ? 'btn-exec' : ''}" data-cmd='${escAttr(cmdJson)}' data-execute="${execFlag}" data-tooltip="${escHtml(tipStr)}">
-            ${renderIcon(btn.icon || 'terminal')}
+          <button class="btn ${isExec(btn) ? 'btn-exec' : ''}" data-msg='${escAttr(msgJson)}' data-tooltip="${escHtml(tooltipFor(btn))}">
+            ${renderIcon(btn.icon || (btn.vscodeCommand ? 'vscode' : 'terminal'))}
             ${escHtml(btn.label)}
           </button>`);
       }
@@ -198,8 +220,11 @@ function displayLine(line: string): string {
   return parts.join(' ');
 }
 
-function tooltipFor(command: string | string[] | undefined): string {
-  const lines = Array.isArray(command) ? command : [command || ''];
+function tooltipFor(action: Action): string {
+  if (action.vscodeCommand) {
+    return `VS Code: ${action.vscodeCommand}`;
+  }
+  const lines = Array.isArray(action.command) ? action.command : [action.command || ''];
   return lines.map(displayLine).join(' && ');
 }
 
@@ -323,6 +348,20 @@ function sendToTerminal(command: string | string[], execute = false) {
     const addNewLine = i < lines.length - 1 ? true : execute;
     terminal!.sendText(line, addNewLine);
   });
+}
+
+async function runVscodeCommand(id: string, args: unknown) {
+  try {
+    if (args === undefined) {
+      await vscode.commands.executeCommand(id);
+    } else {
+      // An array is spread into positional arguments; anything else is passed as one.
+      await vscode.commands.executeCommand(id, ...(Array.isArray(args) ? args : [args]));
+    }
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : String(err);
+    vscode.window.showErrorMessage(`Quick Command: failed to run "${id}": ${reason}`);
+  }
 }
 
 export function deactivate() {

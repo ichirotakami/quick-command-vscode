@@ -166,17 +166,12 @@
     <script>
       const vscode = acquireVsCodeApi();
 
-      // Single command buttons
-      document.querySelectorAll('.btn[data-cmd]').forEach((btn) => {
+      // Single command buttons: data-msg holds the full message to post back
+      document.querySelectorAll('.btn[data-msg]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          const cmdJson = btn.getAttribute('data-cmd');
-          const execute = btn.getAttribute('data-execute') === 'true';
-          if (cmdJson) {
-            const command = JSON.parse(cmdJson);
-            vscode.postMessage({ type: 'run', command, execute });
-            btn.classList.add('sent');
-            setTimeout(() => btn.classList.remove('sent'), 300);
-          }
+          vscode.postMessage(JSON.parse(btn.getAttribute('data-msg')));
+          btn.classList.add('sent');
+          setTimeout(() => btn.classList.remove('sent'), 300);
         });
       });
 
@@ -212,16 +207,11 @@
       });
 
       // Dropdown items
-      document.querySelectorAll('.dropdown-item[data-cmd]').forEach((item) => {
+      document.querySelectorAll('.dropdown-item[data-msg]').forEach((item) => {
         item.addEventListener('click', () => {
-          const cmdJson = item.getAttribute('data-cmd');
-          const execute = item.getAttribute('data-execute') === 'true';
-          if (cmdJson) {
-            const command = JSON.parse(cmdJson);
-            vscode.postMessage({ type: 'run', command, execute });
-            item.style.opacity = '0.5';
-            setTimeout(() => (item.style.opacity = ''), 300);
-          }
+          vscode.postMessage(JSON.parse(item.getAttribute('data-msg')));
+          item.style.opacity = '0.5';
+          setTimeout(() => (item.style.opacity = ''), 300);
         });
       });
 

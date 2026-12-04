@@ -191,6 +191,13 @@
                 "default": false,
                 "description": "Auto-press Enter after sending. Default: false (type only, no execute)"
               },
+              "vscodeCommand": {
+                "type": "string",
+                "description": "VS Code command ID to run instead of sending text to the terminal (e.g. \"git.checkout\"). Find IDs in Keyboard Shortcuts via right-click > Copy Command ID. Takes precedence over `command`."
+              },
+              "args": {
+                "description": "Arguments passed to `vscodeCommand`. An array is spread as positional arguments; any other value is passed as the single argument."
+              },
               "section": {
                 "type": "string",
                 "description": "Visually clusters consecutive buttons sharing the same section value (no label shown). Buttons without it render ungrouped."
@@ -220,6 +227,13 @@
                     "execute": {
                       "type": "boolean",
                       "default": false
+                    },
+                    "vscodeCommand": {
+                      "type": "string",
+                      "description": "VS Code command ID to run instead of sending text to the terminal (e.g. \"git.checkout\"). Find IDs in Keyboard Shortcuts via right-click > Copy Command ID. Takes precedence over `command`."
+                    },
+                    "args": {
+                      "description": "Arguments passed to `vscodeCommand`. An array is spread as positional arguments; any other value is passed as the single argument."
                     }
                   }
                 }
@@ -262,6 +276,13 @@
                 "default": false,
                 "description": "Auto-press Enter after sending. Default: false (type only, no execute)"
               },
+              "vscodeCommand": {
+                "type": "string",
+                "description": "VS Code command ID to run instead of sending text to the terminal (e.g. \"git.checkout\"). Find IDs in Keyboard Shortcuts via right-click > Copy Command ID. Takes precedence over `command`."
+              },
+              "args": {
+                "description": "Arguments passed to `vscodeCommand`. An array is spread as positional arguments; any other value is passed as the single argument."
+              },
               "section": {
                 "type": "string",
                 "description": "Visually clusters consecutive buttons sharing the same section value (no label shown). Buttons without it render ungrouped."
@@ -291,6 +312,13 @@
                     "execute": {
                       "type": "boolean",
                       "default": false
+                    },
+                    "vscodeCommand": {
+                      "type": "string",
+                      "description": "VS Code command ID to run instead of sending text to the terminal (e.g. \"git.checkout\"). Find IDs in Keyboard Shortcuts via right-click > Copy Command ID. Takes precedence over `command`."
+                    },
+                    "args": {
+                      "description": "Arguments passed to `vscodeCommand`. An array is spread as positional arguments; any other value is passed as the single argument."
                     }
                   }
                 }
