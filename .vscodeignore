@@ -11,3 +11,7 @@ tsconfig.json
 **/*.bak
 CLAUDE.md
 ICONS.md
+logs/**
+AGENTS.md
+.gitignore
+.github/**
