@@ -40,10 +40,10 @@
       }
       .btn:active {
         opacity: 0.7;
+        transition: none;
       }
-      .btn.sent {
+      .sent {
         opacity: 0.5;
-        pointer-events: none;
       }
       .btn-exec {
         color: var(--vscode-terminal-ansiGreen, #89d185);
@@ -92,12 +92,14 @@
         overflow: hidden;
         text-overflow: ellipsis;
         background-color: inherit;
+        transition: opacity 0.15s;
       }
       .dropdown-item:hover {
         background: var(--vscode-list-hoverBackground);
       }
       .dropdown-item:active {
         opacity: 0.7;
+        transition: none;
       }
       .dropdown-item-exec {
         color: var(--vscode-terminal-ansiGreen, #89d185);
@@ -168,10 +170,14 @@
 
       // Single command buttons: data-msg holds the full message to post back
       document.querySelectorAll('.btn[data-msg]').forEach((btn) => {
-        btn.addEventListener('click', () => {
+        btn.addEventListener('click', (e) => {
+          // Second click of a double-click: ignore so the command isn't sent twice
+          if (e.detail > 1) {
+            return;
+          }
           vscode.postMessage(JSON.parse(btn.getAttribute('data-msg')));
           btn.classList.add('sent');
-          setTimeout(() => btn.classList.remove('sent'), 300);
+          setTimeout(() => btn.classList.remove('sent'), 150);
         });
       });
 
@@ -208,10 +214,13 @@
 
       // Dropdown items
       document.querySelectorAll('.dropdown-item[data-msg]').forEach((item) => {
-        item.addEventListener('click', () => {
+        item.addEventListener('click', (e) => {
+          if (e.detail > 1) {
+            return;
+          }
           vscode.postMessage(JSON.parse(item.getAttribute('data-msg')));
-          item.style.opacity = '0.5';
-          setTimeout(() => (item.style.opacity = ''), 300);
+          item.classList.add('sent');
+          setTimeout(() => item.classList.remove('sent'), 150);
         });
       });
 
