@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { parse as parseJsonc, printParseErrorCode, type ParseError } from 'jsonc-parser';
 
 interface Action {
   command?: string | string[];
@@ -42,18 +43,16 @@ function isExec(action: Action): boolean {
   return !!action.vscodeCommand || !!action.execute;
 }
 
-// User-defined icons from `quickCommand.icons`, set in user and/or workspace
-// settings: VS Code merges object settings across those levels, so a project
-// gets the global icons plus its own, its own winning on a name clash. Each
-// maps a name to SVG path data, either as a bare string (24x24 grid) or
-// `{ path, viewBox }`. They're drawn as inline SVG in the sidebar webview only:
-// native UI can show just the icons declared statically in package.json.
+// User-defined icons from icons.json in the config folder. Each maps a name to
+// SVG path data, either as a bare string (24x24 grid) or `{ path, viewBox }`.
+// They're drawn as inline SVG in the sidebar webview only: native UI can show
+// just the icons declared statically in package.json.
 type IconSetting = string | { path?: string; viewBox?: string };
 type CustomIcon = { path: string; viewBox: string };
 
-// Workspace settings come from the repo's .vscode/settings.json, so only
-// accept characters that can appear in path data / a viewBox. Anything else is
-// dropped (falls back to a codicon) rather than escaped into markup.
+// Only accept characters that can appear in path data / a viewBox, since the
+// values go straight into markup. Anything else is dropped (falls back to a
+// codicon) rather than escaped.
 const PATH_DATA = /^[MmLlHhVvCcSsQqTtAaZz0-9eE.,+\-\s]+$/;
 const VIEW_BOX = /^\s*-?[\d.]+([\s,]+-?[\d.]+){3}\s*$/;
 
@@ -65,94 +64,178 @@ function toCustomIcon(value: IconSetting): CustomIcon | undefined {
   return { path, viewBox };
 }
 
-// Icons can also live in a separate JSON file (same format as the setting),
-// named by `quickCommand.iconsFile` in user settings: an absolute path, one
-// starting with `~`, or one relative to the home folder.
-function getIconsFilePath(): string | undefined {
-  const value = vscode.workspace.getConfiguration('quickCommand').inspect<string>('iconsFile')?.globalValue?.trim();
-  if (!value) {
-    return undefined;
-  }
+// ─── Config folder ───────────────────────────────────────────
+//
+// Global buttons and custom icons live in a folder: ~/.config/quick-command
+// by default, or `quickCommand.configDir` in user settings (an absolute path,
+// one starting with `~`, or one relative to the home folder). It's read from
+// user settings only, so a repo can't point it at an arbitrary folder.
+//
+//   config.json      { "commands": ["name", ...] }: display order of the
+//                    command files; files not listed follow alphabetically
+//   icons.json       { "name": "path data" | { path, viewBox } }
+//   commands/*.json  one file per section, each an array of buttons
+//
+// Every file is optional. They're parsed as JSONC, like settings.json:
+// comments and trailing commas are fine, and `//` inside strings (URLs) is
+// left alone.
+
+const DEFAULT_CONFIG_DIR = '~/.config/quick-command';
+
+function expandHome(value: string): string {
   if (value === '~' || value.startsWith('~/')) {
     return path.join(os.homedir(), value.slice(1));
   }
   return path.resolve(os.homedir(), value);
 }
 
-// The file last reported as unreadable, so re-rendering (theme change,
-// refresh) doesn't repeat the same warning.
-let reportedIconsFile: string | undefined;
+function getConfigDir(): string {
+  const value = vscode.workspace.getConfiguration('quickCommand').inspect<string>('configDir')?.globalValue?.trim();
+  return expandHome(value || DEFAULT_CONFIG_DIR);
+}
 
-function readIconsFile(file: string | undefined): Record<string, IconSetting> {
-  if (!file) {
-    return {};
+// Files already warned about, so re-rendering (theme change, refresh) doesn't
+// repeat a warning. Cleared whenever something in the folder changes.
+const reportedFiles = new Set<string>();
+
+function warnOnce(file: string, reason: string) {
+  if (!reportedFiles.has(file)) {
+    reportedFiles.add(file);
+    vscode.window.showWarningMessage(`Quick Command: couldn't read ${file}: ${reason}`);
   }
+}
+
+type Checked<T> = { value: T } | { expected: string };
+
+// Reads a JSONC file and checks its shape. A missing file is silently skipped
+// when `optional`; anything else unusable is warned about once and skipped.
+function readJsoncFile<T>(file: string, check: (data: unknown) => Checked<T>, optional = true): T | undefined {
+  let text: string;
   try {
-    const data: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
-    if (data && typeof data === 'object' && !Array.isArray(data)) {
-      reportedIconsFile = undefined;
-      return data as Record<string, IconSetting>;
-    }
-    throw new Error('expected a JSON object mapping icon names to path data');
+    text = fs.readFileSync(file, 'utf8');
   } catch (err) {
-    if (reportedIconsFile !== file) {
-      reportedIconsFile = file;
-      const reason = (err as NodeJS.ErrnoException).code === 'ENOENT' ? 'file not found' : (err as Error).message;
-      vscode.window.showWarningMessage(`Quick Command: couldn't read icons file ${file}: ${reason}`);
+    const missing = (err as NodeJS.ErrnoException).code === 'ENOENT';
+    if (!(missing && optional)) {
+      warnOnce(file, missing ? 'file not found' : (err as Error).message);
     }
-    return {};
+    return undefined;
   }
+  const errors: ParseError[] = [];
+  const data: unknown = parseJsonc(text, errors, { allowTrailingComma: true });
+  if (errors.length > 0) {
+    const { error, offset } = errors[0];
+    warnOnce(file, `${printParseErrorCode(error)} on line ${text.slice(0, offset).split('\n').length}`);
+    return undefined;
+  }
+  const result = check(data);
+  if ('expected' in result) {
+    warnOnce(file, `expected ${result.expected}`);
+    return undefined;
+  }
+  return result.value;
 }
 
-function getCustomIcons(): Map<string, CustomIcon> {
-  // Read each level separately rather than with config.get(): VS Code merges
-  // object settings deeply, so a project `{ path }` entry would inherit the
-  // user entry's `viewBox`. Applying the levels in order replaces whole entries
-  // instead. The setting comes after the file so its entries override the file's.
-  const inspected = vscode.workspace.getConfiguration('quickCommand').inspect<Record<string, IconSetting>>('icons');
-  const sources: Record<string, IconSetting>[] = [
-    readIconsFile(getIconsFilePath()),
-    inspected?.globalValue ?? {},
-    inspected?.workspaceValue ?? {},
-    inspected?.workspaceFolderValue ?? {},
-  ];
-  const icons = new Map<string, CustomIcon>();
-  for (const source of sources) {
-    for (const [name, value] of Object.entries(source)) {
-      const icon = toCustomIcon(value);
-      if (icon) {
-        icons.set(name, icon);
-      }
-    }
-  }
-  return icons;
+function isObject(data: unknown): data is Record<string, unknown> {
+  return !!data && typeof data === 'object' && !Array.isArray(data);
 }
 
-// Re-render when the icons file is edited, created or deleted. Recreated
-// whenever `quickCommand.iconsFile` changes; kept out of context.subscriptions
-// so replacing it doesn't pile up disposables.
-let iconsFileWatcher: vscode.Disposable | undefined;
+function readFolderIcons(): Record<string, IconSetting> {
+  return (
+    readJsoncFile(path.join(getConfigDir(), 'icons.json'), (data) =>
+      isObject(data)
+        ? { value: data as Record<string, IconSetting> }
+        : { expected: 'a JSON object mapping icon names to path data' },
+    ) ?? {}
+  );
+}
 
-function watchIconsFile() {
-  iconsFileWatcher?.dispose();
-  iconsFileWatcher = undefined;
-  const file = getIconsFilePath();
-  if (!file) {
-    return;
+function readCommandOrder(dir: string): string[] {
+  return (
+    readJsoncFile(path.join(dir, 'config.json'), (data) =>
+      isObject(data) &&
+      (data.commands === undefined ||
+        (Array.isArray(data.commands) && data.commands.every((n) => typeof n === 'string')))
+        ? { value: ((data.commands as string[] | undefined) ?? []).map((n) => n.replace(/\.json$/i, '')) }
+        : { expected: 'an object whose "commands" is an array of command file names' },
+    ) ?? []
+  );
+}
+
+// Buttons from commands/*.json, in the order config.json gives. Each file is
+// one section, so its buttons are clustered together whatever `section` they
+// carry. Entries without a string `label` are skipped rather than rendered.
+function readFolderButtons(): ButtonConfig[] {
+  const dir = getConfigDir();
+  const commandsDir = path.join(dir, 'commands');
+  let names: string[];
+  try {
+    names = fs
+      .readdirSync(commandsDir)
+      .filter((f) => f.toLowerCase().endsWith('.json'))
+      .map((f) => f.slice(0, -'.json'.length))
+      .sort((a, b) => a.localeCompare(b));
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
+      warnOnce(commandsDir, (err as Error).message);
+    }
+    return [];
   }
+  const listed = readCommandOrder(dir);
+  for (const name of listed) {
+    if (!names.includes(name)) {
+      warnOnce(path.join(commandsDir, `${name}.json`), 'listed in config.json but not found');
+    }
+  }
+  const order = [...new Set([...listed.filter((n) => names.includes(n)), ...names])];
+  return order.flatMap((name) => {
+    const buttons = readJsoncFile(
+      path.join(commandsDir, `${name}.json`),
+      (data) =>
+        Array.isArray(data)
+          ? {
+              value: data.filter(
+                (b): b is ButtonConfig => isObject(b) && typeof b.label === 'string',
+              ),
+            }
+          : { expected: 'a JSON array of buttons' },
+      false,
+    );
+    return (buttons ?? []).map((b) => ({ ...b, section: name }));
+  });
+}
+
+// Re-render when anything in the folder is edited, created or deleted.
+// Recreated whenever `quickCommand.configDir` changes; the module-level
+// disposer in context.subscriptions disposes whichever watcher is current.
+let configDirWatcher: vscode.Disposable | undefined;
+
+function watchConfigDir() {
+  configDirWatcher?.dispose();
+  reportedFiles.clear();
   const watcher = vscode.workspace.createFileSystemWatcher(
-    new vscode.RelativePattern(vscode.Uri.file(path.dirname(file)), path.basename(file)),
+    new vscode.RelativePattern(vscode.Uri.file(getConfigDir()), '{config.json,icons.json,commands/*.json}'),
   );
   const onChange = () => {
-    reportedIconsFile = undefined;
+    reportedFiles.clear();
     rebuildAll();
   };
-  iconsFileWatcher = vscode.Disposable.from(
+  configDirWatcher = vscode.Disposable.from(
     watcher,
     watcher.onDidChange(onChange),
     watcher.onDidCreate(onChange),
     watcher.onDidDelete(onChange),
   );
+}
+
+function getCustomIcons(): Map<string, CustomIcon> {
+  const icons = new Map<string, CustomIcon>();
+  for (const [name, value] of Object.entries(readFolderIcons())) {
+    const icon = toCustomIcon(value);
+    if (icon) {
+      icons.set(name, icon);
+    }
+  }
+  return icons;
 }
 
 function renderIcon(name: string, customIcons: Map<string, CustomIcon>): string {
@@ -268,7 +351,7 @@ class QuickCommandViewProvider implements vscode.WebviewViewProvider {
     }
     if (parts.length === 0) {
       parts.push(
-        '<div class="empty">No commands configured. Open the <span class="codicon codicon-ellipsis"></span> menu and choose Edit Settings.</div>',
+        '<div class="empty">No commands configured. Add buttons to <code>~/.config/quick-command/commands/</code>, or open the <span class="codicon codicon-ellipsis"></span> menu and choose Edit Settings.</div>',
       );
     }
     const body = parts.join('<div class="divider thick"></div>');
@@ -368,7 +451,11 @@ export function activate(context: vscode.ExtensionContext) {
     }),
     vscode.commands.registerCommand('quickCommand.openSettings', async () => {
       const items = [
-        { label: '$(account) Global Settings', description: 'quickCommand.buttons', action: 'open-user' as const },
+        {
+          label: '$(file-directory) Config Folder',
+          description: getConfigDir().replace(os.homedir(), '~'),
+          action: 'open-config-folder' as const,
+        },
         {
           label: '$(folder) Project Settings',
           description: 'quickCommand.workspaceButtons',
@@ -387,11 +474,11 @@ export function activate(context: vscode.ExtensionContext) {
         return;
       }
       switch (picked.action) {
-        case 'open-user':
-          await openSettingsJson('user');
-          return;
         case 'open-workspace':
-          await openSettingsJson('workspace');
+          await vscode.commands.executeCommand('workbench.action.openWorkspaceSettingsFile');
+          return;
+        case 'open-config-folder':
+          await openConfigFolderFile();
           return;
         case 'open-icons':
           await vscode.commands.executeCommand('quickCommand.openIconListing');
@@ -400,22 +487,19 @@ export function activate(context: vscode.ExtensionContext) {
     }),
   );
 
-  watchIconsFile();
+  watchConfigDir();
   rebuildAll();
 
   context.subscriptions.push(
-    { dispose: () => iconsFileWatcher?.dispose() },
+    { dispose: () => configDirWatcher?.dispose() },
     vscode.workspace.onDidChangeConfiguration((e) => {
-      const iconsFileChanged = e.affectsConfiguration('quickCommand.iconsFile');
-      if (iconsFileChanged) {
-        reportedIconsFile = undefined;
-        watchIconsFile();
+      const configDirChanged = e.affectsConfiguration('quickCommand.configDir');
+      if (configDirChanged) {
+        watchConfigDir();
       }
       if (
-        iconsFileChanged ||
-        e.affectsConfiguration('quickCommand.buttons') ||
-        e.affectsConfiguration('quickCommand.workspaceButtons') ||
-        e.affectsConfiguration('quickCommand.icons')
+        configDirChanged ||
+        e.affectsConfiguration('quickCommand.workspaceButtons')
       ) {
         rebuildAll();
       }
@@ -426,23 +510,42 @@ export function activate(context: vscode.ExtensionContext) {
   );
 }
 
+// Global buttons come from the config folder only; project buttons from
+// `quickCommand.workspaceButtons` in the workspace's settings.
 function getAllButtons(): { userButtons: ButtonConfig[]; workspaceButtons: ButtonConfig[] } {
-  const config = vscode.workspace.getConfiguration('quickCommand');
-  const inspected = config.inspect<ButtonConfig[]>('buttons');
-  // Read the user level only, so a workspace value can't override it.
-  const userButtons = inspected?.globalValue ?? [];
-  const workspaceButtons = config.get<ButtonConfig[]>('workspaceButtons', []);
-  return { userButtons, workspaceButtons };
+  const workspaceButtons = vscode.workspace.getConfiguration('quickCommand').get<ButtonConfig[]>('workspaceButtons', []);
+  return { userButtons: readFolderButtons(), workspaceButtons };
 }
 
-async function openSettingsJson(target: 'user' | 'workspace') {
-  if (target === 'user') {
-    await vscode.commands.executeCommand('workbench.action.openSettingsJson', {
-      revealSetting: { key: 'quickCommand.buttons' },
-    });
+// Lists the config folder's files (config.json, icons.json, commands/*.json)
+// and opens the one picked.
+async function openConfigFolderFile() {
+  const dir = getConfigDir();
+  const commandFiles = (() => {
+    try {
+      return fs
+        .readdirSync(path.join(dir, 'commands'))
+        .filter((f) => f.toLowerCase().endsWith('.json'))
+        .sort((a, b) => a.localeCompare(b))
+        .map((f) => path.join('commands', f));
+    } catch {
+      return [];
+    }
+  })();
+  const files = ['config.json', 'icons.json', ...commandFiles].filter((f) => fs.existsSync(path.join(dir, f)));
+  if (files.length === 0) {
+    vscode.window.showInformationMessage(
+      `Quick Command: no config files in ${dir}. Add buttons as JSON arrays in ${path.join(dir, 'commands')}/<section>.json.`,
+    );
     return;
   }
-  await vscode.commands.executeCommand('workbench.action.openWorkspaceSettingsFile');
+  const picked = await vscode.window.showQuickPick(
+    files.map((f) => ({ label: `$(${f.startsWith('commands') ? 'terminal' : 'settings'}) ${f}`, file: f })),
+    { placeHolder: dir.replace(os.homedir(), '~') },
+  );
+  if (picked) {
+    await vscode.window.showTextDocument(vscode.Uri.file(path.join(dir, picked.file)));
+  }
 }
 
 function rebuildAll() {

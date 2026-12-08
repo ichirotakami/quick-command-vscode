@@ -11,7 +11,7 @@
 Open this folder in VS Code and press `F5` to launch an Extension Development Host for manual testing. After changing contribution points in `package.json`, restart the host instead of relying on hot reload.
 
 ## Icons
-The extension ships no brand icons. Buttons use codicons or custom icons the user defines as SVG path data in `quickCommand.icons` (user and workspace values combined by name, a workspace entry replacing a user entry whole), or in a JSON file named by the user-level `quickCommand.iconsFile` (watched for changes). `extension.ts` reads those at render time and draws them as inline SVG in the sidebar webview. Path data and `viewBox` are validated against an allowlist of characters before they go into the HTML, because workspace settings can come from a cloned repo. Custom icons can't be used in native UI (status bar, menus): VS Code only shows icons declared statically in `package.json`.
+The extension ships no brand icons. Buttons use codicons or custom icons the user defines as SVG path data in `icons.json` in the config folder (`quickCommand.configDir`, default `~/.config/quick-command`, watched for changes). `extension.ts` reads those at render time and draws them as inline SVG in the sidebar webview. Path data and `viewBox` are validated against an allowlist of characters before they go into the HTML. Custom icons can't be used in native UI (status bar, menus): VS Code only shows icons declared statically in `package.json`.
 
 The extension's own knight logo is in `media/`: `knight.svg` (view container and view icon, tinted by VS Code) and `knight-light.svg` / `knight-dark.svg` (editor title button, which VS Code draws as-is, so the colours are fixed).
 
@@ -32,4 +32,4 @@ Recent history uses short imperative English summaries such as `Update version..
 Pull requests should include a concise description, note any `package.json` contribution changes, and attach screenshots or GIFs for UI-facing updates such as sidebar or status bar changes. Mention manual verification steps in the PR body.
 
 ## Configuration Notes
-This extension reads `quickCommand.buttons` and `quickCommand.workspaceButtons` from VS Code settings. Preserve backward compatibility for these schemas when changing configuration fields.
+Global buttons and icons come from the config folder (`quickCommand.configDir`: `commands/*.json`, `config.json`, `icons.json`); project buttons from `quickCommand.workspaceButtons` in VS Code settings. The user-level `quickCommand.buttons` and `quickCommand.icons` settings were removed deliberately, as the extension has a single user. Keep the button format shared between command files and `workspaceButtons`.

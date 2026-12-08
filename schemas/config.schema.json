@@ -1,0 +1,18 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "allowComments": true,
+  "allowTrailingCommas": true,
+  "title": "Quick Command config",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "commands": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true,
+      "description": "Display order of the files in commands/, by name without .json. Files not listed follow alphabetically."
+    }
+  }
+}

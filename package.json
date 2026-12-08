@@ -43,91 +43,6 @@
     "configuration": {
       "title": "Quick Command",
       "properties": {
-        "quickCommand.buttons": {
-          "type": "array",
-          "scope": "application",
-          "default": [],
-          "description": "Global quick commands (user-level, shared across all projects)",
-          "items": {
-            "type": "object",
-            "properties": {
-              "label": {
-                "type": "string",
-                "description": "Button display text"
-              },
-              "icon": {
-                "type": "string",
-                "description": "Codicon name, or the name of a custom icon defined in quickCommand.icons / quickCommand.iconsFile"
-              },
-              "command": {
-                "oneOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  }
-                ],
-                "description": "Command to send to terminal. Supports string or string array (multi-line)"
-              },
-              "execute": {
-                "type": "boolean",
-                "default": false,
-                "description": "Auto-press Enter after sending. Default: false (type only, no execute)"
-              },
-              "vscodeCommand": {
-                "type": "string",
-                "description": "VS Code command ID to run instead of sending text to the terminal (e.g. \"git.checkout\"). Find IDs in Keyboard Shortcuts via right-click > Copy Command ID. Takes precedence over `command`."
-              },
-              "args": {
-                "description": "Arguments passed to `vscodeCommand`. An array is spread as positional arguments; any other value is passed as the single argument."
-              },
-              "section": {
-                "type": "string",
-                "description": "Visually clusters consecutive buttons sharing the same section value (no label shown). Buttons without it render ungrouped."
-              },
-              "group": {
-                "type": "array",
-                "description": "Sub-command group",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "label": {
-                      "type": "string"
-                    },
-                    "command": {
-                      "oneOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        }
-                      ]
-                    },
-                    "execute": {
-                      "type": "boolean",
-                      "default": false
-                    },
-                    "vscodeCommand": {
-                      "type": "string",
-                      "description": "VS Code command ID to run instead of sending text to the terminal (e.g. \"git.checkout\"). Find IDs in Keyboard Shortcuts via right-click > Copy Command ID. Takes precedence over `command`."
-                    },
-                    "args": {
-                      "description": "Arguments passed to `vscodeCommand`. An array is spread as positional arguments; any other value is passed as the single argument."
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
         "quickCommand.workspaceButtons": {
           "type": "array",
           "scope": "resource",
@@ -142,7 +57,7 @@
               },
               "icon": {
                 "type": "string",
-                "description": "Codicon name, or the name of a custom icon defined in quickCommand.icons / quickCommand.iconsFile"
+                "description": "Codicon name, or the name of a custom icon defined in the config folder's icons.json"
               },
               "command": {
                 "oneOf": [
@@ -213,42 +128,11 @@
             }
           }
         },
-        "quickCommand.icons": {
-          "type": "object",
-          "scope": "resource",
-          "default": {},
-          "markdownDescription": "Custom icons. Maps a name (used in a button's `icon`) to SVG path data, drawn in the current text color. Set it in user settings for every project and in workspace settings for one project; VS Code merges the two, and a workspace icon overrides a user icon of the same name.",
-          "additionalProperties": {
-            "oneOf": [
-              {
-                "type": "string",
-                "description": "SVG path data (the `d` attribute of a `<path>`), drawn on a 24x24 grid"
-              },
-              {
-                "type": "object",
-                "required": [
-                  "path"
-                ],
-                "additionalProperties": false,
-                "properties": {
-                  "path": {
-                    "type": "string",
-                    "description": "SVG path data (the `d` attribute of a `<path>`)"
-                  },
-                  "viewBox": {
-                    "type": "string",
-                    "description": "The SVG's viewBox, e.g. \"0 0 32 32\". Default: \"0 0 24 24\""
-                  }
-                }
-              }
-            ]
-          }
-        },
-        "quickCommand.iconsFile": {
+        "quickCommand.configDir": {
           "type": "string",
           "scope": "application",
           "default": "",
-          "markdownDescription": "Path to a JSON file of custom icons, in the same format as `quickCommand.icons`. Use an absolute path or one starting with `~`; a relative path is resolved from your home folder. User settings only. Entries in `quickCommand.icons` override the file."
+          "markdownDescription": "Folder of global buttons and custom icons. Empty means `~/.config/quick-command`. Use an absolute path or one starting with `~`; a relative path is resolved from your home folder. User settings only.\n\n- `commands/*.json`: one file per section, each an array of buttons in the same format as `quickCommand.workspaceButtons`\n- `config.json`: `{ \"commands\": [\"name\", ...] }` sets the order of the command files; unlisted files follow alphabetically\n- `icons.json`: maps an icon name to SVG path data (a string on a 24x24 grid, or `{ \"path\", \"viewBox\" }`)\n\nAll files are optional and may contain comments. Autocomplete works when the folder is named `quick-command`."
         }
       }
     },
@@ -289,6 +173,20 @@
         }
       }
     ],
+    "jsonValidation": [
+      {
+        "fileMatch": "quick-command/commands/*.json",
+        "url": "./schemas/commands.schema.json"
+      },
+      {
+        "fileMatch": "quick-command/config.json",
+        "url": "./schemas/config.schema.json"
+      },
+      {
+        "fileMatch": "quick-command/icons.json",
+        "url": "./schemas/icons.schema.json"
+      }
+    ],
     "menus": {
       "view/title": [
         {
@@ -321,7 +219,7 @@
     }
   },
   "scripts": {
-    "build": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node",
+    "build": "node scripts/gen-schemas.js && esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --main-fields=module,main",
     "watch": "npm run build -- --watch",
     "package": "npm run build -- --minify"
   },
@@ -332,6 +230,7 @@
     "typescript": "^5.3.0"
   },
   "dependencies": {
-    "@vscode/codicons": "^0.0.45"
+    "@vscode/codicons": "^0.0.45",
+    "jsonc-parser": "^3.3.1"
   }
 }

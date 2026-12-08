@@ -1,0 +1,33 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "allowComments": true,
+  "allowTrailingCommas": true,
+  "title": "Quick Command icons",
+  "description": "Custom icons: maps a name (used in a button's `icon`) to SVG path data, drawn in the current text colour",
+  "type": "object",
+  "additionalProperties": {
+    "oneOf": [
+      {
+        "type": "string",
+        "description": "SVG path data (the `d` attribute of a `<path>`), drawn on a 24x24 grid"
+      },
+      {
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "SVG path data (the `d` attribute of a `<path>`)"
+          },
+          "viewBox": {
+            "type": "string",
+            "description": "The SVG's viewBox, e.g. \"0 0 32 32\". Default: \"0 0 24 24\""
+          }
+        }
+      }
+    ]
+  }
+}

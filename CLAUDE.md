@@ -21,14 +21,12 @@ VSCode extension that provides quick command buttons for the terminal. Click to 
 
 ### 3. Configuration
 
-Two separate config keys to avoid VSCode's array-override behavior:
+Global buttons and icons live in a config folder; project buttons in workspace settings. There are no user-level button or icon settings.
 
-- `quickCommand.buttons` — `scope: application` (user-level, shared across all projects)
-- `quickCommand.workspaceButtons` — `scope: resource` (workspace-level, current project only)
-- `quickCommand.icons` — `scope: resource`, one key for both levels: maps an icon name to SVG path data (string, or `{ path, viewBox }`). Read via `inspect()` and applied level by level (global, workspace, workspace folder), so a project entry replaces a user entry of the same name whole; `config.get()` would deep-merge them and let a project `{ path }` inherit the user's `viewBox`. No separate workspace key is needed. Rendered as inline SVG in the sidebar only.
-- `quickCommand.iconsFile` — `scope: application`, path to a JSON file in the same format (`~` or relative to home). Watched via `FileSystemWatcher`; the watcher is recreated when the setting changes and kept outside `context.subscriptions`. `icons` entries override the file's. No brand icons are shipped.
-
-User buttons read via `config.inspect().globalValue` (no shipped default buttons; an empty config shows the sidebar's empty-state message).
+- `quickCommand.configDir` — `scope: application`, read from `globalValue` only; empty means `~/.config/quick-command` (`~` or relative to home). The folder holds optional files: `commands/*.json` (each an array of buttons and one section: the file name becomes the buttons' `section`, overriding any they carry), `config.json` (`{ "commands": [...] }`, the display order of command files, unlisted ones following alphabetically) and `icons.json` (icon name → SVG path data, string or `{ path, viewBox }`, validated against an allowlist before going into markup; rendered as inline SVG in the sidebar only). All parsed with `jsonc-parser` (comments, trailing commas); each unusable file is warned about once (`reportedFiles`, cleared on any folder change). One `FileSystemWatcher` covers the folder and is recreated when `configDir` changes.
+- `quickCommand.workspaceButtons` — `scope: resource` (workspace-level, current project only), the only button setting. `section` clusters consecutive buttons here.
+- Autocomplete for the folder comes from `jsonValidation` on `quick-command/{commands/*,config,icons}.json`, using `schemas/*.schema.json`, which `scripts/gen-schemas.js` generates on every build (the button schema from `quickCommand.workspaceButtons`' items, minus `section`). Commit the generated files; don't edit them by hand.
+- No shipped default buttons: with an empty folder and no workspace buttons, the sidebar shows its empty-state message.
 
 Button schema:
 ```json
@@ -51,12 +49,12 @@ Button schema:
 ### 4. Panel Title Bar Actions
 - Refresh button (navigation@0) — rebuilds all buttons from config
 - New Terminal `+` (navigation@1) — opens a terminal in the panel
-- `...` overflow menu: New Terminal in Editor Area (`1_terminal`), then Edit Settings (`2_settings`) — opens the global/project settings picker
+- `...` overflow menu: New Terminal in Editor Area (`1_terminal`), then Edit Settings (`2_settings`) — a picker for config folder files (`openConfigFolderFile`), project settings and the codicon listing
 - `quickCommand.openPanel` focuses `quickCommand.buttonsView.focus` (not the view container), so it works after the view is dragged elsewhere
 
 ## Technical Notes
 
-- Built with esbuild, single bundle `dist/extension.js`
+- Built with esbuild, single bundle `dist/extension.js`. `--main-fields=module,main` is required: `jsonc-parser`'s `main` is a UMD build that `require`s `./impl/*` at runtime, which breaks once bundled
 - Webview passes commands via JSON serialization (not string splitting)
 - Dynamic disposables managed separately from `context.subscriptions` to avoid memory leak on rebuild
 - `@vscode/codicons` dist files included in VSIX via `.vscodeignore` exception

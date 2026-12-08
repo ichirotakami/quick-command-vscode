@@ -1,0 +1,83 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "allowComments": true,
+  "allowTrailingCommas": true,
+  "title": "Quick Command buttons",
+  "description": "One section of buttons, in the same format as quickCommand.workspaceButtons",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "properties": {
+      "label": {
+        "type": "string",
+        "description": "Button display text"
+      },
+      "icon": {
+        "type": "string",
+        "description": "Codicon name, or the name of a custom icon defined in the config folder's icons.json"
+      },
+      "command": {
+        "oneOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Command to send to terminal. Supports string or string array (multi-line)"
+      },
+      "execute": {
+        "type": "boolean",
+        "default": false,
+        "description": "Auto-press Enter after sending. Default: false (type only, no execute)"
+      },
+      "vscodeCommand": {
+        "type": "string",
+        "description": "VS Code command ID to run instead of sending text to the terminal (e.g. \"git.checkout\"). Find IDs in Keyboard Shortcuts via right-click > Copy Command ID. Takes precedence over `command`."
+      },
+      "args": {
+        "description": "Arguments passed to `vscodeCommand`. An array is spread as positional arguments; any other value is passed as the single argument."
+      },
+      "group": {
+        "type": "array",
+        "description": "Sub-command group",
+        "items": {
+          "type": "object",
+          "properties": {
+            "label": {
+              "type": "string"
+            },
+            "command": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
+            "execute": {
+              "type": "boolean",
+              "default": false
+            },
+            "vscodeCommand": {
+              "type": "string",
+              "description": "VS Code command ID to run instead of sending text to the terminal (e.g. \"git.checkout\"). Find IDs in Keyboard Shortcuts via right-click > Copy Command ID. Takes precedence over `command`."
+            },
+            "args": {
+              "description": "Arguments passed to `vscodeCommand`. An array is spread as positional arguments; any other value is passed as the single argument."
+            }
+          }
+        }
+      }
+    }
+  }
+}
