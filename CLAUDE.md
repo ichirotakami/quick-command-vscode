@@ -49,7 +49,7 @@ Button schema:
 ### 4. Panel Title Bar Actions
 - Refresh button (navigation@0) — rebuilds all buttons from config
 - New Terminal `+` (navigation@1) — opens a terminal in the panel
-- `...` overflow menu: New Terminal in Editor Area (`1_terminal`), then Edit Settings (`2_settings`) — a picker for config folder files (`openConfigFolderFile`), project settings and the codicon listing
+- `...` overflow menu: New Terminal in Editor Area (`1_terminal`), then Edit Settings (`2_settings`) — a picker for config folder files (`openConfigFolderFile`), revealing the config folder in Finder/File Explorer (`revealConfigFolder`, creates it if missing), project settings and the codicon listing
 - `quickCommand.openPanel` focuses `quickCommand.buttonsView.focus` (not the view container), so it works after the view is dragged elsewhere
 
 ## Technical Notes

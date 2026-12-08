@@ -457,6 +457,11 @@ export function activate(context: vscode.ExtensionContext) {
           action: 'open-config-folder' as const,
         },
         {
+          label: `$(folder-opened) ${fileManagerAction()}`,
+          description: 'Open the config folder',
+          action: 'reveal-config-folder' as const,
+        },
+        {
           label: '$(folder) Project Settings',
           description: 'quickCommand.workspaceButtons',
           action: 'open-workspace' as const,
@@ -479,6 +484,9 @@ export function activate(context: vscode.ExtensionContext) {
           return;
         case 'open-config-folder':
           await openConfigFolderFile();
+          return;
+        case 'reveal-config-folder':
+          await revealConfigFolder();
           return;
         case 'open-icons':
           await vscode.commands.executeCommand('quickCommand.openIconListing');
@@ -545,6 +553,35 @@ async function openConfigFolderFile() {
   );
   if (picked) {
     await vscode.window.showTextDocument(vscode.Uri.file(path.join(dir, picked.file)));
+  }
+}
+
+function fileManagerAction(): string {
+  switch (process.platform) {
+    case 'darwin':
+      return 'Reveal in Finder';
+    case 'win32':
+      return 'Reveal in File Explorer';
+    default:
+      return 'Open Containing Folder';
+  }
+}
+
+// Opens the config folder itself in the OS file manager, creating it (with an
+// empty commands/ inside) first if it doesn't exist yet, so there's somewhere
+// to drop command files.
+async function revealConfigFolder() {
+  const dir = getConfigDir();
+  try {
+    fs.mkdirSync(path.join(dir, 'commands'), { recursive: true });
+  } catch (err) {
+    vscode.window.showWarningMessage(`Quick Command: couldn't create ${dir}: ${(err as Error).message}`);
+    return;
+  }
+  const uri = vscode.Uri.file(dir);
+  // Falls back to revealing the folder in its parent if the OS won't open it.
+  if (!(await vscode.env.openExternal(uri))) {
+    await vscode.commands.executeCommand('revealFileInOS', uri);
   }
 }
 

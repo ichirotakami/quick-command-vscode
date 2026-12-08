@@ -68,7 +68,7 @@ Each file in `commands/` holds an array of buttons (see [Button Properties](#but
 
 - **Autocomplete and validation:** VS Code checks `config.json`, `icons.json` and `commands/*.json` against their schemas while you edit, as long as the folder is called `quick-command`.
 - **Live updates:** the panel updates when any of the files is saved, added or removed. If a file can't be parsed, a warning names the file (and the line, for a syntax error) and its buttons are skipped. So does a name in `config.json` with no matching file.
-- **Opening the files:** **Edit Settings** in the panel's `...` menu → **Config Folder** lists the folder's files and opens the one you pick.
+- **Opening the files:** **Edit Settings** in the panel's `...` menu → **Config Folder** lists the folder's files and opens the one you pick. **Reveal in Finder** (File Explorer on Windows) opens the folder itself, creating it first if it doesn't exist.
 - **A different folder:** set `quickCommand.configDir` in user settings. It takes an absolute path or one starting with `~`; a relative path is resolved from your home folder. It's read from user settings only.
 - **Other machines:** Settings Sync doesn't carry the folder. Copy it, or keep it in a dotfiles repository.
 
