@@ -37,10 +37,8 @@ Quick Command uses two configuration keys:
 |-----|-------|-------------|
 | `quickCommand.buttons` | User (global) | Commands shared across all projects |
 | `quickCommand.workspaceButtons` | Workspace | Commands specific to the current project |
-| `quickCommand.icons` | User (global) | Custom icons available in all projects |
-| `quickCommand.workspaceIcons` | Workspace | Custom icons for the current project only |
-| `quickCommand.iconsFile` | User (global) | Path to a JSON file of custom icons for all projects |
-| `quickCommand.workspaceIconsFile` | Workspace | Path to a JSON file of custom icons for the current project |
+| `quickCommand.icons` | User and/or Workspace | Custom icons (user and workspace values are merged) |
+| `quickCommand.iconsFile` | User (global) | Path to a JSON file of custom icons |
 
 ### Button Properties
 
@@ -217,7 +215,7 @@ Icons that aren't in the codicon library can be added in settings. Map a name to
 - **Path data** is the value of the `d` attribute on an SVG's `<path>` element. Most icon sites let you copy an icon's SVG; take the `d` string from it. An icon made of several `<path>` elements can be combined by joining their `d` strings with a space.
 - **Grid size:** a plain string is drawn on a 24×24 grid. For an icon drawn on a different grid, give its `viewBox` too: `"my-icon": { "path": "M...", "viewBox": "0 0 32 32" }`.
 - **Colour:** icons are drawn in the current text colour, like codicons, so multi-colour logos come out in a single colour.
-- **Global or project:** `quickCommand.icons` (user settings) applies to every project; `quickCommand.workspaceIcons` (project settings) applies to the current project only and overrides a global icon of the same name.
+- **Global or project:** set `quickCommand.icons` in user settings for icons in every project, and in a project's `.vscode/settings.json` for icons only that project needs. VS Code merges the two, so a project gets your icons plus its own; if both define the same name, the project's wins.
 - Custom icons appear in the sidebar panel only. An icon whose path data contains anything other than SVG path commands and numbers is ignored, and the codicon of that name is shown instead.
 
 ### Keeping icons in a separate file
@@ -235,10 +233,9 @@ Path data is long, so many icons can crowd `settings.json`. Instead, put them in
 }
 ```
 
-- `quickCommand.iconsFile` (user settings) takes an absolute path or one starting with `~`; a relative path is resolved from your home folder.
-- `quickCommand.workspaceIconsFile` (project settings) is resolved from the workspace folder, so the file can be committed with the project, for example `.vscode/quick-command-icons.json`.
+- `quickCommand.iconsFile` is read from user settings only. It takes an absolute path or one starting with `~`; a relative path is resolved from your home folder.
 - The panel updates when the file is saved. If the file is missing or isn't valid JSON, a warning is shown and its icons are skipped.
-- When the same name is defined in several places, the later one in this list wins: global file, `quickCommand.icons`, project file, `quickCommand.workspaceIcons`.
+- If a name is defined in both the file and `quickCommand.icons`, the setting wins.
 
 ## Panel Actions
 

@@ -25,8 +25,8 @@ Two separate config keys to avoid VSCode's array-override behavior:
 
 - `quickCommand.buttons` — `scope: application` (user-level, shared across all projects)
 - `quickCommand.workspaceButtons` — `scope: resource` (workspace-level, current project only)
-- `quickCommand.icons` / `quickCommand.workspaceIcons` — same two scopes; map an icon name to SVG path data (string, or `{ path, viewBox }`). Rendered as inline SVG in the sidebar only; workspace entries override global ones.
-- `quickCommand.iconsFile` / `quickCommand.workspaceIconsFile` — path to a JSON file in the same format (global: `~` or relative to home; workspace: relative to the first workspace folder). Watched via `FileSystemWatcher`; watchers are recreated when these settings change and kept outside `context.subscriptions`. Precedence: global file < `icons` < workspace file < `workspaceIcons`. No brand icons are shipped.
+- `quickCommand.icons` — `scope: resource`, one key for both levels: maps an icon name to SVG path data (string, or `{ path, viewBox }`). Read via `inspect()` and applied level by level (global, workspace, workspace folder), so a project entry replaces a user entry of the same name whole; `config.get()` would deep-merge them and let a project `{ path }` inherit the user's `viewBox`. No separate workspace key is needed. Rendered as inline SVG in the sidebar only.
+- `quickCommand.iconsFile` — `scope: application`, path to a JSON file in the same format (`~` or relative to home). Watched via `FileSystemWatcher`; the watcher is recreated when the setting changes and kept outside `context.subscriptions`. `icons` entries override the file's. No brand icons are shipped.
 
 User buttons read via `config.inspect().globalValue` with fallback to `defaultValue`.
 

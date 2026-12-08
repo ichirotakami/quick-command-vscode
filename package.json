@@ -105,7 +105,7 @@
               },
               "icon": {
                 "type": "string",
-                "description": "Codicon name, or the name of a custom icon defined in quickCommand.icons / quickCommand.workspaceIcons"
+                "description": "Codicon name, or the name of a custom icon defined in quickCommand.icons / quickCommand.iconsFile"
               },
               "command": {
                 "oneOf": [
@@ -190,7 +190,7 @@
               },
               "icon": {
                 "type": "string",
-                "description": "Codicon name, or the name of a custom icon defined in quickCommand.icons / quickCommand.workspaceIcons"
+                "description": "Codicon name, or the name of a custom icon defined in quickCommand.icons / quickCommand.iconsFile"
               },
               "command": {
                 "oneOf": [
@@ -263,40 +263,9 @@
         },
         "quickCommand.icons": {
           "type": "object",
-          "scope": "application",
-          "default": {},
-          "markdownDescription": "Custom icons available to every project. Maps a name (used in a button's `icon`) to SVG path data. Drawn in the current text color.",
-          "additionalProperties": {
-            "oneOf": [
-              {
-                "type": "string",
-                "description": "SVG path data (the `d` attribute of a `<path>`), drawn on a 24x24 grid"
-              },
-              {
-                "type": "object",
-                "required": [
-                  "path"
-                ],
-                "additionalProperties": false,
-                "properties": {
-                  "path": {
-                    "type": "string",
-                    "description": "SVG path data (the `d` attribute of a `<path>`)"
-                  },
-                  "viewBox": {
-                    "type": "string",
-                    "description": "The SVG's viewBox, e.g. \"0 0 32 32\". Default: \"0 0 24 24\""
-                  }
-                }
-              }
-            ]
-          }
-        },
-        "quickCommand.workspaceIcons": {
-          "type": "object",
           "scope": "resource",
           "default": {},
-          "markdownDescription": "Custom icons for this project only. Same format as `quickCommand.icons`; a name defined here overrides the global one.",
+          "markdownDescription": "Custom icons. Maps a name (used in a button's `icon`) to SVG path data, drawn in the current text color. Set it in user settings for every project and in workspace settings for one project; VS Code merges the two, and a workspace icon overrides a user icon of the same name.",
           "additionalProperties": {
             "oneOf": [
               {
@@ -327,13 +296,7 @@
           "type": "string",
           "scope": "application",
           "default": "",
-          "markdownDescription": "Path to a JSON file of custom icons available to every project, in the same format as `quickCommand.icons`. Use an absolute path or one starting with `~`; a relative path is resolved from your home folder. Entries in `quickCommand.icons` override the file."
-        },
-        "quickCommand.workspaceIconsFile": {
-          "type": "string",
-          "scope": "resource",
-          "default": "",
-          "markdownDescription": "Path to a JSON file of custom icons for this project, in the same format as `quickCommand.icons`, relative to the workspace folder (e.g. `.vscode/quick-command-icons.json`). Overrides global icons; entries in `quickCommand.workspaceIcons` override the file."
+          "markdownDescription": "Path to a JSON file of custom icons, in the same format as `quickCommand.icons`. Use an absolute path or one starting with `~`; a relative path is resolved from your home folder. User settings only. Entries in `quickCommand.icons` override the file."
         }
       }
     },
