@@ -341,12 +341,12 @@ class QuickCommandViewProvider implements vscode.WebviewViewProvider {
     const parts: string[] = [];
     if (userButtons.length > 0) {
       parts.push(
-        `<div class="group-header"><span class="codicon codicon-account"></span> Global</div>${this._renderButtons(userButtons, customIcons)}`,
+        `<div class="group"><div class="group-header"><span class="codicon codicon-account"></span> Global</div>${this._renderButtons(userButtons, customIcons)}</div>`,
       );
     }
     if (workspaceButtons.length > 0) {
       parts.push(
-        `<div class="group-header"><span class="codicon codicon-folder"></span> Workspace</div>${this._renderButtons(workspaceButtons, customIcons)}`,
+        `<div class="group"><div class="group-header"><span class="codicon codicon-folder"></span> Workspace</div>${this._renderButtons(workspaceButtons, customIcons)}</div>`,
       );
     }
     if (parts.length === 0) {
@@ -354,7 +354,9 @@ class QuickCommandViewProvider implements vscode.WebviewViewProvider {
         '<div class="empty">No commands configured. Add buttons to <code>~/.config/quick-command/commands/</code>, or open the <span class="codicon codicon-ellipsis"></span> menu and choose Edit Settings.</div>',
       );
     }
-    const body = parts.join('<div class="divider thick"></div>');
+    // With both Global and Workspace showing, the headers get hairlines
+    // (see .both in panel.html) so the two groups read as separate.
+    const body = parts.length > 1 ? `<div class="both">${parts.join('')}</div>` : parts.join('');
 
     const templatePath = path.join(this._context.extensionPath, 'src', 'panel.html');
     const template = fs.readFileSync(templatePath, 'utf8');
