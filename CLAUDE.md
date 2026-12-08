@@ -4,8 +4,8 @@ VSCode extension that provides quick command buttons for the terminal. Click to 
 
 ## Core Features
 
-### 1. Sidebar Panel (Activity Bar)
-- Webview panel registered via `viewsContainers.activitybar`
+### 1. Sidebar Panel (Secondary Side Bar)
+- Webview panel registered via `viewsContainers.secondarySidebar` (right side by default; needs VS Code 1.106+). Users can still drag it elsewhere; VS Code remembers the moved location
 - Renders HTML buttons using `@vscode/codicons` for icons
 - Buttons split into **Global** (user-level) and **Workspace** (project-level) sections
 - Group buttons display sub-commands inline with section title
@@ -60,8 +60,8 @@ Button schema:
 - Webview passes commands via JSON serialization (not string splitting)
 - Dynamic disposables managed separately from `context.subscriptions` to avoid memory leak on rebuild
 - `@vscode/codicons` dist files included in VSIX via `.vscodeignore` exception
-- Extension logo (knight) lives in `media/*.svg`: `knight.svg` for Activity Bar/view, `knight-light.svg`/`knight-dark.svg` for the editor-title command icon
-- Minimum VSCode version: 1.85.0
+- Extension logo (knight) lives in `media/*.svg`: `knight.svg` for the view container/view, `knight-light.svg`/`knight-dark.svg` for the editor-title command icon
+- Minimum VSCode version: 1.106.0 (for the `secondarySidebar` view container)
 - Activation: `onStartupFinished`
 - npm package name: `quick-command`
 - Display name: Quick Command

@@ -8,7 +8,7 @@ A VS Code extension that provides quick command buttons for the terminal. Define
 
 ### Sidebar Panel
 
-A dedicated sidebar panel in the Activity Bar displays all your configured command buttons. Buttons are organized into two sections:
+A dedicated panel in the Secondary Side Bar (right side by default) displays all your configured command buttons. Buttons are organized into two sections:
 
 - **Global** — User-level commands shared across all projects
 - **Workspace** — Project-specific commands for the current workspace
