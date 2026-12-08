@@ -21,84 +21,19 @@
   ],
   "main": "./dist/extension.js",
   "contributes": {
-    "icons": {
-      "quick-command-knight": {
-        "description": "Chess knight",
-        "default": {
-          "fontPath": "./media/fonts/quick-command-icons.woff",
-          "fontCharacter": "\\E900"
-        }
-      },
-      "quick-command-dbt": {
-        "description": "dbt logo",
-        "default": {
-          "fontPath": "./media/fonts/quick-command-icons.woff",
-          "fontCharacter": "\\E901"
-        }
-      },
-      "quick-command-docker": {
-        "description": "Docker whale logo",
-        "default": {
-          "fontPath": "./media/fonts/quick-command-icons.woff",
-          "fontCharacter": "\\E902"
-        }
-      },
-      "quick-command-precommit": {
-        "description": "pre-commit logo",
-        "default": {
-          "fontPath": "./media/fonts/quick-command-icons.woff",
-          "fontCharacter": "\\E903"
-        }
-      },
-      "quick-command-git": {
-        "description": "Git logo",
-        "default": {
-          "fontPath": "./media/fonts/quick-command-icons.woff",
-          "fontCharacter": "\\E905"
-        }
-      },
-      "quick-command-clover": {
-        "description": "Club/clover playing card suit",
-        "default": {
-          "fontPath": "./media/fonts/quick-command-icons.woff",
-          "fontCharacter": "\\E904"
-        }
-      },
-      "quick-command-jira": {
-        "description": "Jira logo",
-        "default": {
-          "fontPath": "./media/fonts/quick-command-icons.woff",
-          "fontCharacter": "\\E906"
-        }
-      },
-      "quick-command-airflow": {
-        "description": "Apache Airflow pinwheel logo",
-        "default": {
-          "fontPath": "./media/fonts/quick-command-icons.woff",
-          "fontCharacter": "\\E907"
-        }
-      },
-      "quick-command-uv": {
-        "description": "uv (Astral) logo",
-        "default": {
-          "fontPath": "./media/fonts/quick-command-icons.woff",
-          "fontCharacter": "\\E908"
-        }
-      }
-    },
     "viewsContainers": {
       "activitybar": [
         {
           "id": "quickCommandPanel",
           "title": "Quick Command",
-          "icon": "$(quick-command-knight)"
+          "icon": "media/knight.svg"
         }
       ]
     },
     "views": {
       "quickCommandPanel": [
         {
-          "icon": "$(quick-command-knight)",
+          "icon": "media/knight.svg",
           "type": "webview",
           "id": "quickCommand.buttonsView",
           "name": "Buttons"
@@ -170,7 +105,7 @@
               },
               "icon": {
                 "type": "string",
-                "description": "Codicon icon name"
+                "description": "Codicon name, or the name of a custom icon defined in quickCommand.icons / quickCommand.workspaceIcons"
               },
               "command": {
                 "oneOf": [
@@ -255,7 +190,7 @@
               },
               "icon": {
                 "type": "string",
-                "description": "Codicon icon name"
+                "description": "Codicon name, or the name of a custom icon defined in quickCommand.icons / quickCommand.workspaceIcons"
               },
               "command": {
                 "oneOf": [
@@ -325,6 +260,80 @@
               }
             }
           }
+        },
+        "quickCommand.icons": {
+          "type": "object",
+          "scope": "application",
+          "default": {},
+          "markdownDescription": "Custom icons available to every project. Maps a name (used in a button's `icon`) to SVG path data. Drawn in the current text color.",
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "type": "string",
+                "description": "SVG path data (the `d` attribute of a `<path>`), drawn on a 24x24 grid"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "path"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "SVG path data (the `d` attribute of a `<path>`)"
+                  },
+                  "viewBox": {
+                    "type": "string",
+                    "description": "The SVG's viewBox, e.g. \"0 0 32 32\". Default: \"0 0 24 24\""
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "quickCommand.workspaceIcons": {
+          "type": "object",
+          "scope": "resource",
+          "default": {},
+          "markdownDescription": "Custom icons for this project only. Same format as `quickCommand.icons`; a name defined here overrides the global one.",
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "type": "string",
+                "description": "SVG path data (the `d` attribute of a `<path>`), drawn on a 24x24 grid"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "path"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "SVG path data (the `d` attribute of a `<path>`)"
+                  },
+                  "viewBox": {
+                    "type": "string",
+                    "description": "The SVG's viewBox, e.g. \"0 0 32 32\". Default: \"0 0 24 24\""
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "quickCommand.iconsFile": {
+          "type": "string",
+          "scope": "application",
+          "default": "",
+          "markdownDescription": "Path to a JSON file of custom icons available to every project, in the same format as `quickCommand.icons`. Use an absolute path or one starting with `~`; a relative path is resolved from your home folder. Entries in `quickCommand.icons` override the file."
+        },
+        "quickCommand.workspaceIconsFile": {
+          "type": "string",
+          "scope": "resource",
+          "default": "",
+          "markdownDescription": "Path to a JSON file of custom icons for this project, in the same format as `quickCommand.icons`, relative to the workspace folder (e.g. `.vscode/quick-command-icons.json`). Overrides global icons; entries in `quickCommand.workspaceIcons` override the file."
         }
       }
     },
@@ -359,7 +368,10 @@
       {
         "command": "quickCommand.openPanel",
         "title": "Quick Command: Open",
-        "icon": "$(quick-command-knight)"
+        "icon": {
+          "light": "media/knight-light.svg",
+          "dark": "media/knight-dark.svg"
+        }
       }
     ],
     "menus": {
@@ -396,8 +408,7 @@
   "scripts": {
     "build": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node",
     "watch": "npm run build -- --watch",
-    "package": "npm run build -- --minify",
-    "icons:build": "python3 scripts/build-icons.py"
+    "package": "npm run build -- --minify"
   },
   "devDependencies": {
     "@types/node": "^22.20.3",

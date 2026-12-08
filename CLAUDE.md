@@ -25,6 +25,8 @@ Two separate config keys to avoid VSCode's array-override behavior:
 
 - `quickCommand.buttons` — `scope: application` (user-level, shared across all projects)
 - `quickCommand.workspaceButtons` — `scope: resource` (workspace-level, current project only)
+- `quickCommand.icons` / `quickCommand.workspaceIcons` — same two scopes; map an icon name to SVG path data (string, or `{ path, viewBox }`). Rendered as inline SVG in the sidebar only; workspace entries override global ones.
+- `quickCommand.iconsFile` / `quickCommand.workspaceIconsFile` — path to a JSON file in the same format (global: `~` or relative to home; workspace: relative to the first workspace folder). Watched via `FileSystemWatcher`; watchers are recreated when these settings change and kept outside `context.subscriptions`. Precedence: global file < `icons` < workspace file < `workspaceIcons`. No brand icons are shipped.
 
 User buttons read via `config.inspect().globalValue` with fallback to `defaultValue`.
 
@@ -58,6 +60,7 @@ Button schema:
 - Webview passes commands via JSON serialization (not string splitting)
 - Dynamic disposables managed separately from `context.subscriptions` to avoid memory leak on rebuild
 - `@vscode/codicons` dist files included in VSIX via `.vscodeignore` exception
+- Extension logo (knight) lives in `media/*.svg`: `knight.svg` for Activity Bar/view, `knight-light.svg`/`knight-dark.svg` for the editor-title command icon
 - Minimum VSCode version: 1.85.0
 - Activation: `onStartupFinished`
 - npm package name: `quick-command`

@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
-import iconManifest from './icons/manifest.json';
 
 interface Action {
   command?: string | string[];
@@ -42,24 +42,126 @@ function isExec(action: Action): boolean {
   return !!action.vscodeCommand || !!action.execute;
 }
 
-// Brand icons that codicons doesn't cover. Defined once in src/icons/manifest.json
-// (path data + font codepoint) and consumed from there both here and by
-// scripts/build-icons.py, which regenerates media/fonts/quick-command-icons.woff
-// and package.json's `contributes.icons` from the same file — see AGENTS.md.
-// Rendered as inline SVG in the sidebar webview; also contributed as a font via
-// `contributes.icons` in package.json (id below) so `$(themeIconId)` works in
-// native UI like the status bar.
-const CUSTOM_ICONS: Record<string, { svgPath: string; themeIconId: string }> = Object.fromEntries(
-  Object.entries(iconManifest).map(([key, icon]) => [
-    key,
-    { svgPath: `<path d="${icon.svgPath}"/>`, themeIconId: icon.themeIconId },
-  ]),
-);
+// User-defined icons from `quickCommand.icons` (global) and
+// `quickCommand.workspaceIcons` (project). Each maps a name to SVG path data,
+// either as a bare string (24x24 grid) or `{ path, viewBox }`. They're drawn
+// as inline SVG in the sidebar webview only: native UI can show just the icons
+// declared statically in package.json.
+type IconSetting = string | { path?: string; viewBox?: string };
+type CustomIcon = { path: string; viewBox: string };
 
-function renderIcon(name: string): string {
-  const custom = CUSTOM_ICONS[name];
+// Workspace settings come from the repo's .vscode/settings.json, so only
+// accept characters that can appear in path data / a viewBox. Anything else is
+// dropped (falls back to a codicon) rather than escaped into markup.
+const PATH_DATA = /^[MmLlHhVvCcSsQqTtAaZz0-9eE.,+\-\s]+$/;
+const VIEW_BOX = /^\s*-?[\d.]+([\s,]+-?[\d.]+){3}\s*$/;
+
+function toCustomIcon(value: IconSetting): CustomIcon | undefined {
+  const { path, viewBox = '0 0 24 24' } = typeof value === 'string' ? { path: value } : value ?? {};
+  if (typeof path !== 'string' || !PATH_DATA.test(path) || typeof viewBox !== 'string' || !VIEW_BOX.test(viewBox)) {
+    return undefined;
+  }
+  return { path, viewBox };
+}
+
+// Icons can also live in a separate JSON file (same format as the settings),
+// named by `quickCommand.iconsFile` (global; `~` or relative to the home
+// folder) and `quickCommand.workspaceIconsFile` (project; relative to the
+// first workspace folder).
+function getIconFilePaths(): { global?: string; workspace?: string } {
+  const config = vscode.workspace.getConfiguration('quickCommand');
+  const resolve = (setting: string | undefined, base: string | undefined): string | undefined => {
+    const value = setting?.trim();
+    if (!value || !base) {
+      return undefined;
+    }
+    if (value === '~' || value.startsWith('~/')) {
+      return path.join(os.homedir(), value.slice(1));
+    }
+    return path.resolve(base, value);
+  };
+  return {
+    global: resolve(config.inspect<string>('iconsFile')?.globalValue, os.homedir()),
+    workspace: resolve(config.get<string>('workspaceIconsFile'), vscode.workspace.workspaceFolders?.[0]?.uri.fsPath),
+  };
+}
+
+// Problems already reported, so re-rendering (theme change, refresh) doesn't
+// repeat the same warning.
+const reportedIconFileErrors = new Set<string>();
+
+function readIconsFile(file: string | undefined): Record<string, IconSetting> {
+  if (!file) {
+    return {};
+  }
+  try {
+    const data: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (data && typeof data === 'object' && !Array.isArray(data)) {
+      reportedIconFileErrors.delete(file);
+      return data as Record<string, IconSetting>;
+    }
+    throw new Error('expected a JSON object mapping icon names to path data');
+  } catch (err) {
+    if (!reportedIconFileErrors.has(file)) {
+      reportedIconFileErrors.add(file);
+      const reason = (err as NodeJS.ErrnoException).code === 'ENOENT' ? 'file not found' : (err as Error).message;
+      vscode.window.showWarningMessage(`Quick Command: couldn't read icons file ${file}: ${reason}`);
+    }
+    return {};
+  }
+}
+
+function getCustomIcons(): Map<string, CustomIcon> {
+  const config = vscode.workspace.getConfiguration('quickCommand');
+  const files = getIconFilePaths();
+  const sources: Record<string, IconSetting>[] = [
+    readIconsFile(files.global),
+    config.inspect<Record<string, IconSetting>>('icons')?.globalValue ?? {},
+    readIconsFile(files.workspace),
+    config.get<Record<string, IconSetting>>('workspaceIcons', {}),
+  ];
+  const icons = new Map<string, CustomIcon>();
+  // Later sources override earlier ones: project over global, and a setting
+  // over the file at the same level.
+  for (const source of sources) {
+    for (const [name, value] of Object.entries(source)) {
+      const icon = toCustomIcon(value);
+      if (icon) {
+        icons.set(name, icon);
+      }
+    }
+  }
+  return icons;
+}
+
+// Re-render when an icons file is edited, created or deleted. Recreated
+// whenever the file settings change; kept out of context.subscriptions so
+// replacing them doesn't pile up disposables.
+let iconFileWatchers: vscode.Disposable[] = [];
+
+function watchIconFiles() {
+  iconFileWatchers.forEach((d) => d.dispose());
+  iconFileWatchers = [];
+  const { global, workspace } = getIconFilePaths();
+  for (const file of [global, workspace]) {
+    if (!file) {
+      continue;
+    }
+    const watcher = vscode.workspace.createFileSystemWatcher(
+      new vscode.RelativePattern(vscode.Uri.file(path.dirname(file)), path.basename(file)),
+    );
+    const onChange = () => {
+      reportedIconFileErrors.delete(file);
+      rebuildAll();
+    };
+    iconFileWatchers.push(watcher, watcher.onDidChange(onChange), watcher.onDidCreate(onChange), watcher.onDidDelete(onChange));
+  }
+}
+
+function renderIcon(name: string, customIcons: Map<string, CustomIcon>): string {
+  const custom = customIcons.get(name);
   if (custom) {
-    return `<svg class="custom-icon" viewBox="0 0 24 24" fill="currentColor" overflow="visible" xmlns="http://www.w3.org/2000/svg">${custom.svgPath}</svg>`;
+    return `<svg class="custom-icon" viewBox="${escHtml(custom.viewBox)}" fill="currentColor" overflow="visible" xmlns="http://www.w3.org/2000/svg"><path d="${escHtml(custom.path)}"/></svg>`;
   }
   return `<span class="codicon codicon-${escHtml(name)}"></span>`;
 }
@@ -99,7 +201,7 @@ class QuickCommandViewProvider implements vscode.WebviewViewProvider {
     this._view.webview.html = this._getHtml();
   }
 
-  private _renderButtons(buttons: ButtonConfig[]): string {
+  private _renderButtons(buttons: ButtonConfig[], customIcons: Map<string, CustomIcon>): string {
     const blocks: string[] = [];
     let singleBtns: string[] = [];
     // Consecutive buttons sharing the same `section` get clustered under one
@@ -129,7 +231,7 @@ class QuickCommandViewProvider implements vscode.WebviewViewProvider {
           singleBtns.push(`
             <div class="dropdown-wrapper">
               <button class="btn dropdown-toggle">
-                ${renderIcon(btn.icon || 'list-flat')}
+                ${renderIcon(btn.icon || 'list-flat', customIcons)}
                 ${escHtml(btn.label)}
                 <span class="codicon codicon-chevron-down toggle-arrow"></span>
               </button>
@@ -140,7 +242,7 @@ class QuickCommandViewProvider implements vscode.WebviewViewProvider {
         const msgJson = JSON.stringify(messageFor(btn));
         singleBtns.push(`
           <button class="btn ${isExec(btn) ? 'btn-exec' : ''}" data-msg='${escAttr(msgJson)}' data-tooltip="${escHtml(tooltipFor(btn))}">
-            ${renderIcon(btn.icon || (btn.vscodeCommand ? 'vscode' : 'terminal'))}
+            ${renderIcon(btn.icon || (btn.vscodeCommand ? 'vscode' : 'terminal'), customIcons)}
             ${escHtml(btn.label)}
           </button>`);
       }
@@ -154,16 +256,17 @@ class QuickCommandViewProvider implements vscode.WebviewViewProvider {
       vscode.Uri.joinPath(this._context.extensionUri, 'node_modules', '@vscode', 'codicons', 'dist', 'codicon.css'),
     );
     const { userButtons, workspaceButtons } = getAllButtons();
+    const customIcons = getCustomIcons();
 
     const parts: string[] = [];
     if (userButtons.length > 0) {
       parts.push(
-        `<div class="group-header"><span class="codicon codicon-account"></span> Global</div>${this._renderButtons(userButtons)}`,
+        `<div class="group-header"><span class="codicon codicon-account"></span> Global</div>${this._renderButtons(userButtons, customIcons)}`,
       );
     }
     if (workspaceButtons.length > 0) {
       parts.push(
-        `<div class="group-header"><span class="codicon codicon-folder"></span> Workspace</div>${this._renderButtons(workspaceButtons)}`,
+        `<div class="group-header"><span class="codicon codicon-folder"></span> Workspace</div>${this._renderButtons(workspaceButtons, customIcons)}`,
       );
     }
     if (parts.length === 0) {
@@ -300,15 +403,34 @@ export function activate(context: vscode.ExtensionContext) {
     }),
   );
 
+  watchIconFiles();
   rebuildAll();
 
   context.subscriptions.push(
+    { dispose: () => iconFileWatchers.forEach((d) => d.dispose()) },
     vscode.workspace.onDidChangeConfiguration((e) => {
-      if (e.affectsConfiguration('quickCommand.buttons') || e.affectsConfiguration('quickCommand.workspaceButtons')) {
+      const iconFilesChanged =
+        e.affectsConfiguration('quickCommand.iconsFile') || e.affectsConfiguration('quickCommand.workspaceIconsFile');
+      if (iconFilesChanged) {
+        reportedIconFileErrors.clear();
+        watchIconFiles();
+      }
+      if (
+        iconFilesChanged ||
+        e.affectsConfiguration('quickCommand.buttons') ||
+        e.affectsConfiguration('quickCommand.workspaceButtons') ||
+        e.affectsConfiguration('quickCommand.icons') ||
+        e.affectsConfiguration('quickCommand.workspaceIcons')
+      ) {
         rebuildAll();
       }
     }),
     vscode.window.onDidChangeActiveColorTheme(() => {
+      rebuildAll();
+    }),
+    // The project icons file is relative to the first workspace folder.
+    vscode.workspace.onDidChangeWorkspaceFolders(() => {
+      watchIconFiles();
       rebuildAll();
     }),
   );

@@ -25,6 +25,7 @@ Group commands are displayed as a dropdown with inline sub-command buttons. Sing
 - **Sections** — Cluster related buttons together with the `section` property
 - **Key Presses** — Send control keys such as Ctrl+U or Ctrl+C, for example to clear the current line
 - **Codicon Icons** — Full support for VS Code's built-in [codicon](https://code.visualstudio.com/api/references/icons-in-labels#icon-listing) icon library
+- **Custom Icons** — Add your own icons from SVG path data (see [Custom Icons](#custom-icons))
 - **Visual Indicators** — Green text/icon on buttons that act on click (auto-execute or VS Code commands), click feedback animation
 - **Tooltip Preview** — Hover over any button to see the actual command(s) it will send
 
@@ -36,13 +37,17 @@ Quick Command uses two configuration keys:
 |-----|-------|-------------|
 | `quickCommand.buttons` | User (global) | Commands shared across all projects |
 | `quickCommand.workspaceButtons` | Workspace | Commands specific to the current project |
+| `quickCommand.icons` | User (global) | Custom icons available in all projects |
+| `quickCommand.workspaceIcons` | Workspace | Custom icons for the current project only |
+| `quickCommand.iconsFile` | User (global) | Path to a JSON file of custom icons for all projects |
+| `quickCommand.workspaceIconsFile` | Workspace | Path to a JSON file of custom icons for the current project |
 
 ### Button Properties
 
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
 | `label` | `string` | — | Button display text (required) |
-| `icon` | `string` | `"terminal"` | [Codicon](https://code.visualstudio.com/api/references/icons-in-labels#icon-listing) icon name, or one of this extension's built-in brand icons (see `src/icons/manifest.json`) |
+| `icon` | `string` | `"terminal"` | [Codicon](https://code.visualstudio.com/api/references/icons-in-labels#icon-listing) icon name, or the name of a [custom icon](#custom-icons) |
 | `command` | `string \| string[]` | — | Command(s) to send to terminal |
 | `execute` | `boolean` | `false` | Auto-press Enter after sending |
 | `vscodeCommand` | `string` | — | VS Code command ID to run instead of a terminal command (see [Running VS Code Commands](#running-vs-code-commands)) |
@@ -195,6 +200,45 @@ How `args` is passed:
 - If a command expects one argument that is itself an array, wrap it in another array: `"args": [["a", "b"]]`.
 
 Use **Edit Settings** in the panel's `...` menu to jump to global or project settings, or open the Codicon catalog in your browser.
+
+## Custom Icons
+
+Icons that aren't in the codicon library can be added in settings. Map a name to SVG path data, then use that name as a button's `icon`:
+
+```json
+"quickCommand.icons": {
+  "my-icon": "M12 2 L22 22 H2 Z"
+},
+"quickCommand.buttons": [
+  { "label": "Run", "icon": "my-icon", "command": "..." }
+]
+```
+
+- **Path data** is the value of the `d` attribute on an SVG's `<path>` element. Most icon sites let you copy an icon's SVG; take the `d` string from it. An icon made of several `<path>` elements can be combined by joining their `d` strings with a space.
+- **Grid size:** a plain string is drawn on a 24×24 grid. For an icon drawn on a different grid, give its `viewBox` too: `"my-icon": { "path": "M...", "viewBox": "0 0 32 32" }`.
+- **Colour:** icons are drawn in the current text colour, like codicons, so multi-colour logos come out in a single colour.
+- **Global or project:** `quickCommand.icons` (user settings) applies to every project; `quickCommand.workspaceIcons` (project settings) applies to the current project only and overrides a global icon of the same name.
+- Custom icons appear in the sidebar panel only. An icon whose path data contains anything other than SVG path commands and numbers is ignored, and the codicon of that name is shown instead.
+
+### Keeping icons in a separate file
+
+Path data is long, so many icons can crowd `settings.json`. Instead, put them in a JSON file in the same format and point a setting at it:
+
+```json
+"quickCommand.iconsFile": "~/.config/quick-command/icons.json"
+```
+
+```json
+{
+  "my-icon": "M12 2 L22 22 H2 Z",
+  "other-icon": { "path": "M...", "viewBox": "0 0 32 32" }
+}
+```
+
+- `quickCommand.iconsFile` (user settings) takes an absolute path or one starting with `~`; a relative path is resolved from your home folder.
+- `quickCommand.workspaceIconsFile` (project settings) is resolved from the workspace folder, so the file can be committed with the project, for example `.vscode/quick-command-icons.json`.
+- The panel updates when the file is saved. If the file is missing or isn't valid JSON, a warning is shown and its icons are skipped.
+- When the same name is defined in several places, the later one in this list wins: global file, `quickCommand.icons`, project file, `quickCommand.workspaceIcons`.
 
 ## Panel Actions
 

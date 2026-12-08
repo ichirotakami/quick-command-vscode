@@ -7,14 +7,13 @@
 - `npm run build`: bundle `src/extension.ts` into `dist/extension.js` with esbuild.
 - `npm run watch`: rebuild on change during local development.
 - `npm run package`: production bundle with minification.
-- `npm run icons:build` (requires `pip3 install fonttools`): regenerate `media/fonts/quick-command-icons.woff` and `package.json`'s `contributes.icons` from `src/icons/manifest.json`.
 
 Open this folder in VS Code and press `F5` to launch an Extension Development Host for manual testing. After changing contribution points in `package.json`, restart the host instead of relying on hot reload.
 
-## Custom Brand Icons
-`src/icons/manifest.json` is the single source of truth for non-codicon icons (dbt, knight, docker, pre-commit, ...) — each entry is `{ themeIconId, description, codepoint, svgPath }`, where `svgPath` is path data already normalized to a 24x24 viewBox. `extension.ts` imports this file directly to build `CUSTOM_ICONS` for the sidebar webview, so it's always in sync automatically. The font and `package.json`'s `contributes.icons` are the two artifacts VS Code requires to be static files, so they can't be read at runtime — run `npm run icons:build` after editing the manifest (adding/changing/removing an icon) to regenerate both, then `npm run build`.
+## Icons
+The extension ships no brand icons. Buttons use codicons or custom icons the user defines as SVG path data in `quickCommand.icons` / `quickCommand.workspaceIcons`, or in JSON files named by `quickCommand.iconsFile` / `quickCommand.workspaceIconsFile` (watched for changes). `extension.ts` reads those at render time and draws them as inline SVG in the sidebar webview. Path data and `viewBox` are validated against an allowlist of characters before they go into the HTML, because workspace settings can come from a cloned repo. Custom icons can't be used in native UI (status bar, menus): VS Code only shows icons declared statically in `package.json`.
 
-To add a new icon: source the brand's actual SVG path (official site/repo, not a redistributed icon pack — check for trademark/removal history first, e.g. via the project's own asset repo), normalize it to a 24x24 viewBox with a small margin (~0.3-0.4 units), add an entry to the manifest with the next unused codepoint (`\E900`, `\E901`, ... sequential), then run `npm run icons:build && npm run build`.
+The extension's own knight logo is in `media/`: `knight.svg` (Activity Bar and view icon, tinted by VS Code) and `knight-light.svg` / `knight-dark.svg` (editor title button, which VS Code draws as-is, so the colours are fixed).
 
 ## Coding Style & Naming Conventions
 Use TypeScript with 2-space indentation and semicolons, matching the existing codebase. Prefer small helper functions over deep nesting. Use `camelCase` for variables/functions, `PascalCase` for types/classes, and keep VS Code command IDs in the `quickCommand.*` namespace. Keep HTML template changes minimal and avoid embedding large inline scripts in `extension.ts`.
