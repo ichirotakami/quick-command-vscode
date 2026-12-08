@@ -429,8 +429,8 @@ export function activate(context: vscode.ExtensionContext) {
 function getAllButtons(): { userButtons: ButtonConfig[]; workspaceButtons: ButtonConfig[] } {
   const config = vscode.workspace.getConfiguration('quickCommand');
   const inspected = config.inspect<ButtonConfig[]>('buttons');
-  // Use globalValue if user has set it, otherwise fall back to defaultValue
-  const userButtons = inspected?.globalValue ?? inspected?.defaultValue ?? [];
+  // Read the user level only, so a workspace value can't override it.
+  const userButtons = inspected?.globalValue ?? [];
   const workspaceButtons = config.get<ButtonConfig[]>('workspaceButtons', []);
   return { userButtons, workspaceButtons };
 }

@@ -46,55 +46,7 @@
         "quickCommand.buttons": {
           "type": "array",
           "scope": "application",
-          "default": [
-            {
-              "label": "Dev",
-              "icon": "play",
-              "command": "npm run dev",
-              "execute": false
-            },
-            {
-              "label": "Build",
-              "icon": "package",
-              "command": "npm run build",
-              "execute": false
-            },
-            {
-              "label": "Test",
-              "icon": "beaker",
-              "command": "npm test",
-              "execute": false
-            },
-            {
-              "label": "Git",
-              "icon": "git-merge",
-              "group": [
-                {
-                  "label": "Pull",
-                  "command": "git pull",
-                  "execute": false
-                },
-                {
-                  "label": "Push",
-                  "command": "git push",
-                  "execute": false
-                },
-                {
-                  "label": "Status",
-                  "command": "git status"
-                }
-              ]
-            },
-            {
-              "label": "Git Info",
-              "icon": "info",
-              "command": [
-                "git status",
-                "git log --oneline -5"
-              ],
-              "execute": true
-            }
-          ],
+          "default": [],
           "description": "Global quick commands (user-level, shared across all projects)",
           "items": {
             "type": "object",
