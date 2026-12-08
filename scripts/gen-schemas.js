@@ -17,9 +17,12 @@ const base = {
   allowTrailingCommas: true,
 };
 
-// A command file is one section, so its buttons don't take `section`.
+// A command file is one section, so `section` on its buttons has no effect:
+// VS Code warns on it and leaves it out of autocomplete.
 const buttonItem = structuredClone(settings['quickCommand.workspaceButtons'].items);
-delete buttonItem.properties.section;
+buttonItem.properties.section = {
+  deprecationMessage: 'Ignored in command files: each file is its own section. Split the file to make more sections.',
+};
 
 const icon = {
   oneOf: [

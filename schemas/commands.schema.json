@@ -42,6 +42,9 @@
       "args": {
         "description": "Arguments passed to `vscodeCommand`. An array is spread as positional arguments; any other value is passed as the single argument."
       },
+      "section": {
+        "deprecationMessage": "Ignored in command files: each file is its own section. Split the file to make more sections."
+      },
       "group": {
         "type": "array",
         "description": "Sub-command group",

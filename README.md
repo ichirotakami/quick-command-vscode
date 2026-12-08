@@ -50,7 +50,7 @@ Your own buttons and custom icons live in a config folder, `~/.config/quick-comm
     └── git.json         another section
 ```
 
-Each file in `commands/` holds an array of buttons (see [Button Properties](#button-properties)) and becomes one section in the panel, so the `section` property isn't needed there. Comments and trailing commas are allowed, as in `settings.json`:
+Each file in `commands/` holds an array of buttons (see [Button Properties](#button-properties)) and becomes one section in the panel, so the `section` property isn't used there (VS Code shows a warning if you add it). Comments and trailing commas are allowed, as in `settings.json`:
 
 ```jsonc
 // commands/setup.json
